@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador de Vencimentos — Carapax / Weknow / Eugreb</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      margin: 0;
+    }
+    /* Estilos base de segurança caso o CDN demore ou seja bloqueado */
+    .max-w-6xl { max-width: 72rem; margin-left: auto; margin-right: auto; }
+    .hidden { display: none !important; }
+    .rounded-2xl { border-radius: 1rem; }
+    .rounded-xl { border-radius: 0.75rem; }
+    .shadow-sm { box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); }
+    .shadow-lg { box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12); }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] { -moz-appearance: textfield; }
+    @media print {
+      @page { size: A4; margin: 10mm; }
+      body { background: #fff !important; color: #111 !important; font-size: 11px; }
+      .no-print, #toast, #admin-view, #mobile-bar, #top-actions { display: none !important; }
+      #simulator-view { padding: 0 !important; max-width: 100% !important; }
+      .print-break-avoid { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <div id="toast" class="fixed top-4 right-4 z-50 hidden bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl text-sm font-medium flex items-center gap-2 max-w-xs">
+    <svg class="w-5 h-5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+    </svg>
+    <span id="toast-msg">Ação concluída</span>
+  </div>
+
+  <!-- PAINEL GERAL -->
+  <div id="admin-view" class="hidden max-w-6xl mx-auto px-4 py-6 sm:py-10">
+    <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white rounded-2xl p-6 sm:p-8 shadow-lg mb-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <span class="inline-flex items-center px-3 py-1 rounded-full bg-white/10 text-xs font-semibold text-slate-200 mb-3">
+            Dezembro 2026 • Validação: Valor a Receber, Cartão SR, AC, Base/VL e Duodécimos
+          </span>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Simulador de Vencimentos</h1>
+          <p class="text-slate-300 text-sm mt-1">
+            Carapax • Weknow • Eugreb — KM e Gratificações de Balanço são aceites como enquadramento fiscal sem alerta de divergência.
+          </p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="bg-white/10 rounded-xl p-3 text-center">
+            <div class="text-xl font-extrabold" id="admin-total-count">0</div>
+            <div class="text-[11px] text-slate-300">Total</div>
+          </div>
+          <div class="bg-emerald-500/20 border border-emerald-400/40 rounded-xl p-3 text-center">
+            <div class="text-xl font-extrabold text-emerald-300" id="count-ok">0</div>
+            <div class="text-[11px] text-emerald-200">OK</div>
+          </div>
+          <div class="bg-rose-500/20 border border-rose-400/40 rounded-xl p-3 text-center">
+            <div class="text-xl font-extrabold text-rose-300" id="count-err">0</div>
+            <div class="text-[11px] text-rose-200">Retificar</div>
+          </div>
+          <div class="bg-amber-500/20 border border-amber-400/40 rounded-xl p-3 text-center">
+            <div class="text-xl font-extrabold text-amber-300" id="count-warn">0</div>
+            <div class="text-[11px] text-amber-200">Atenção</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-5 pt-4 border-t border-white/10 flex flex-wrap items-center gap-2">
+        <button id="btn-export-json" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold transition">
+          Exportar JSON
+        </button>
+        <label class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer transition">
+          Importar JSON
+          <input id="inp-import-json" type="file" accept="application/json" class="hidden" />
+        </label>
+        <button id="btn-reset-all" class="px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/30 text-xs font-bold transition">
+          Repor Originais
+        </button>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 mb-6 space-y-3">
+      <div class="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+        <input id="search-input" type="text" placeholder="Pesquisar colaborador..."
+          class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 text-sm" />
+        <div class="flex flex-wrap gap-2" id="company-filters">
+          <button data-company="TODAS" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white">Todas</button>
+          <button data-company="CARAPAX" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">Carapax</button>
+          <button data-company="WEKNOW" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">Weknow</button>
+          <button data-company="EUGREB" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">Eugreb</button>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100" id="status-filters">
+        <span class="text-xs font-semibold text-slate-500 mr-1">Estado:</span>
+        <button data-status="TODOS" class="status-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white">Todos</button>
+        <button data-status="OK" class="status-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">Verdes / OK</button>
+        <button data-status="ERR" class="status-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-100 text-rose-900 border border-rose-300">Vermelhos / Retificar</button>
+        <button data-status="WARN" class="status-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-100 text-amber-950 border border-amber-300">Laranjas / Atenção</button>
+      </div>
+    </div>
+
+    <div id="employee-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+  </div>
+
+  <!-- SIMULADOR INDIVIDUAL -->
+  <div id="simulator-view" class="hidden max-w-6xl mx-auto px-4 pt-4 pb-32 lg:pb-12">
+    <div id="top-actions" class="flex flex-wrap items-center justify-between gap-2 mb-4 no-print">
+      <div class="flex flex-wrap items-center gap-2">
+        <a href="?" id="back-to-admin" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 bg-white border border-slate-200 px-3 py-2 rounded-xl shadow-sm">
+          ← Painel Geral
+        </a>
+        <select id="quick-colab-select" class="text-sm font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl px-3 py-2 shadow-sm"></select>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-copy-link" class="text-sm font-semibold text-slate-700 bg-white border border-slate-200 px-3 py-2 rounded-xl shadow-sm">Copiar Link</button>
+        <button id="btn-print" class="text-sm font-semibold text-slate-700 bg-white border border-slate-200 px-3 py-2 rounded-xl shadow-sm">Imprimir / PDF</button>
+        <button id="btn-reset" class="text-sm font-semibold text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl">Repor</button>
+      </div>
+    </div>
+
+    <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white rounded-2xl p-5 sm:p-6 shadow-lg mb-6 print-break-avoid">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-1.5">
+            <span id="sim-company-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase"></span>
+            <span id="sim-type-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold"></span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/10 text-slate-200">Dezembro 2026</span>
+          </div>
+          <h1 id="sim-name" class="text-2xl sm:text-3xl font-extrabold"></h1>
+          <p id="sim-source" class="text-xs text-slate-300 mt-1"></p>
+        </div>
+        <div class="bg-white/10 rounded-xl px-4 py-2.5 sm:text-right">
+          <div class="text-xs text-slate-300" id="sim-base-label">Base</div>
+          <div class="text-2xl font-extrabold" id="sim-base-value">0,00 €</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-3 border-t border-white/10">
+        <div class="bg-white/5 rounded-xl p-2.5"><div class="text-[11px] text-slate-300">HE Semana</div><div class="text-sm font-bold" id="rate-he-sem">0,00 €</div></div>
+        <div class="bg-white/5 rounded-xl p-2.5"><div class="text-[11px] text-slate-300">HE Sábado</div><div class="text-sm font-bold" id="rate-he-sab">0,00 €</div></div>
+        <div class="bg-white/5 rounded-xl p-2.5"><div class="text-[11px] text-slate-300">HE Dom/Fer</div><div class="text-sm font-bold text-amber-300" id="rate-he-dom">0,00 €</div></div>
+        <div class="bg-white/5 rounded-xl p-2.5"><div class="text-[11px] text-slate-300">Prémio Montagem</div><div class="text-sm font-bold" id="rate-pm">0,00 €</div></div>
+        <div class="bg-white/5 rounded-xl p-2.5 col-span-2 sm:col-span-1"><div class="text-[11px] text-slate-300">Prémio Trimestral</div><div class="text-sm font-bold text-emerald-300" id="rate-pt">0,00 €</div></div>
+      </div>
+    </div>
+
+    <div id="audit-alert-box" class="hidden bg-amber-50 border-l-4 border-amber-500 text-amber-950 rounded-2xl p-4 mb-6 shadow-sm print-break-avoid">
+      <div class="text-xs font-extrabold uppercase tracking-wider text-amber-800 mb-1">Nota de Conferência</div>
+      <div id="audit-alert-text" class="text-sm font-medium"></div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-7 space-y-5 no-print">
+        <div id="hourly-card" class="hidden bg-sky-50 border border-sky-200 rounded-2xl p-4 sm:p-5">
+          <h2 class="text-sm font-bold text-sky-950 mb-3">Regime Horário</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div><label class="block text-xs font-semibold mb-1">Horas Trabalhadas</label><input id="inp-work-hours" type="number" min="0" step="0.5" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-white text-sm font-semibold" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Valor Hora (€)</label><input id="inp-hourly-rate" type="number" min="0" step="0.01" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-white text-sm font-semibold" /></div>
+            <div><label class="block text-xs font-semibold mb-1">N.º Subsídios Refeição</label><input id="inp-manual-meal-days" type="number" min="0" step="1" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-white text-sm font-semibold" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Total Esperado E-mail (€)</label><input id="inp-manual-total" type="number" min="0" step="0.01" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-white text-sm font-semibold" /></div>
+          </div>
+        </div>
+
+        <div id="vb-month-card" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-4 sm:p-5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div><label class="block text-xs font-semibold text-indigo-900 mb-1">Dias Úteis Previstos</label><input id="inp-dias-uteis" type="number" min="0" max="25" step="1" class="sim-input w-full px-3.5 py-2.5 rounded-xl border border-indigo-200 bg-white text-sm font-semibold" /></div>
+            <div><label class="block text-xs font-semibold text-indigo-900 mb-1">SR / Dia</label><div class="px-3.5 py-2.5 rounded-xl bg-indigo-100/70 text-sm font-bold text-indigo-900">10,46 € / dia</div></div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+          <h2 class="text-base font-bold mb-3">1. Férias, Faltas e Baixa</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div><label class="block text-xs font-semibold mb-1">Férias (dias úteis)</label><input id="inp-ferias" type="number" min="0" step="1" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 text-sm font-semibold" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Baixa (dias seguidos)</label><input id="inp-baixa" type="number" min="0" step="1" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 text-sm font-semibold" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Faltas (dias)</label><input id="inp-faltas-dias" type="number" min="0" step="1" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 text-sm font-semibold" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Faltas (horas)</label><input id="inp-faltas-horas" type="number" min="0" step="0.5" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 text-sm font-semibold" /></div>
+          </div>
+          <label class="mt-4 flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border text-xs font-semibold cursor-pointer">
+            <input id="inp-full-leave" type="checkbox" class="w-4 h-4" /> Baixa médica total do mês (0,00 €)
+          </label>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+          <h2 class="text-base font-bold mb-3">2. Horas Extras e Obras</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div><label class="block text-xs font-semibold mb-1">HE Semana (h)</label><input id="inp-he-sem" type="number" min="0" step="0.5" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 text-sm font-semibold" /></div>
+            <div><label class="block text-xs font-semibold mb-1">HE Sábado (h)</label><input id="inp-he-sab" type="number" min="0" step="0.5" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 text-sm font-semibold" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Dias SR Extra (Sáb/Dom/Fer)</label><input id="inp-sab-sr" type="number" min="0" step="1" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 text-sm font-semibold" /></div>
+            <div><label class="block text-xs font-semibold mb-1">HE Dom/Fer (h)</label><input id="inp-he-dom" type="number" min="0" step="0.5" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 text-sm font-semibold" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Domingos fora (40 €)</label><input id="inp-dom-premio" type="number" min="0" step="1" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 text-sm font-semibold" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Dias Prémio Montagem</label><input id="inp-pm-dias" type="number" min="0" step="1" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 text-sm font-semibold" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Dias Ajuda Custo (substitui SR)</label><input id="inp-ac-days" type="number" min="0" step="1" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 text-sm font-semibold" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Ajudas de Custo Entrada (€)</label><input id="inp-ac-val" type="number" min="0" step="0.01" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 text-sm font-semibold" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Adiantamento AC Saída (€)</label><input id="inp-adv-val" type="number" min="0" step="0.01" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 text-sm font-semibold" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Ajustes / +VL (€)</label><input id="inp-ajuste" type="number" step="0.01" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 text-sm font-semibold" /></div>
+          </div>
+          <div class="mt-4 space-y-3">
+            <label class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border cursor-pointer">
+              <span class="flex items-center gap-2 text-sm font-semibold"><input id="inp-pt-check" type="checkbox" class="w-4 h-4" /> Incluir Prémio Trimestral</span>
+              <span class="text-sm font-bold text-emerald-700" id="pt-badge-val">0 €</span>
+            </label>
+            <div id="pt-amount-wrap" class="hidden">
+              <label class="block text-xs font-semibold mb-1">Valor Prémio Trimestral (€)</label>
+              <input id="inp-pt-val" type="number" min="0" step="0.01" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 text-sm font-semibold" />
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+          <h2 class="text-base font-bold mb-3">3. Recibo da Contabilidade</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div><label class="block text-xs font-semibold mb-1">Total Líquido / Pago (€)</label><input id="inp-r-net" type="number" step="0.01" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 text-sm font-semibold" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Total Abonos / Remunerações (€)</label><input id="inp-r-gross" type="number" step="0.01" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 text-sm font-semibold" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Cartão SR no Recibo (€)</label><input id="inp-r-meal" type="number" step="0.01" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 text-sm font-semibold" /></div>
+            <div><label class="block text-xs font-semibold mb-1">Unidades Cartão SR</label><input id="inp-r-meal-days" type="number" step="1" class="sim-input w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 text-sm font-semibold" /></div>
+          </div>
+          <div class="mt-4 space-y-3">
+            <textarea id="inp-remarks" rows="2" placeholder="Observações..." class="w-full px-3.5 py-2.5 rounded-xl border bg-slate-50 text-sm"></textarea>
+            <label class="flex items-center gap-2 text-sm font-semibold cursor-pointer">
+              <input id="inp-valid" type="checkbox" class="w-4 h-4" /> Conferido por mim
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5 lg:sticky lg:top-6">
+        <div class="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden print-break-avoid">
+          <div class="bg-slate-900 text-white p-5">
+            <div class="text-xs uppercase text-slate-300 font-semibold" id="summary-title">Total Estimado</div>
+            <div class="text-3xl sm:text-4xl font-extrabold mt-1" id="summary-total">0,00 €</div>
+          </div>
+          <div class="p-4 sm:p-5 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div id="val-total-box" class="rounded-xl p-3 border bg-slate-50">
+                <div class="text-[11px] font-bold uppercase text-slate-500">Valor a Receber</div>
+                <div class="text-sm font-extrabold mt-0.5" id="val-total-status">—</div>
+                <div class="text-[11px] text-slate-600" id="val-total-diff"></div>
+              </div>
+              <div id="val-sr-box" class="rounded-xl p-3 border bg-slate-50">
+                <div class="text-[11px] font-bold uppercase text-slate-500">Cartão SR</div>
+                <div class="text-sm font-extrabold mt-0.5" id="val-sr-status">—</div>
+                <div class="text-[11px] text-slate-600" id="val-sr-diff"></div>
+              </div>
+            </div>
+            <div id="breakdown-list" class="space-y-2 text-sm max-h-[45vh] overflow-y-auto pr-1"></div>
+            <button id="btn-copy-wa" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm no-print">
+              Copiar Resumo para WhatsApp
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="mobile-bar" class="lg:hidden fixed bottom-0 left-0 right-0 bg-slate-900 text-white px-4 py-3 z-40 flex items-center justify-between gap-3 no-print">
+      <div>
+        <div class="text-[11px] text-slate-300 uppercase" id="mobile-bar-label">Total</div>
+        <div class="text-xl font-extrabold" id="mobile-bar-total">0,00 €</div>
+      </div>
+      <button id="btn-copy-wa-mobile" class="px-4 py-2.5 rounded-xl bg-emerald-500 text-white font-bold text-xs">WhatsApp</button>
+    </div>
+  </div>
+
+  <script>
+    const SR_DIA = 10.46;
+    const STORAGE_PREFIX = 'sim_dez_2026_v5_';
+    const MEMORY_FALLBACK = new Map();
+
+    const EMPLOYEES = [
+      { id: 'anafarinha', company: 'WEKNOW', name: 'Ana Farinha', type: 'VB', vb: 1460, vl: null, heSem: 12, heSab: 15, pm: 0, pt: 600, statusSeed: 'OK',
+        occ: { diasUteis: 20, ferias: 6, heSem: 1, ptCheck: true, ptVal: 600 },
+        rec: { net: 2092.94, gross: 2461.70, meal: 146.44, mealDays: 14 },
+        alert: 'Abonos (2.461,70 €), duodécimos e cartão SR (14 un.) conferem.' },
+      { id: 'diogocerqueira', company: 'WEKNOW', name: 'Diogo Cerqueira', type: 'VL', vb: 1345, vl: 1820, heSem: 12, heSab: 15, pm: 0, pt: 550, statusSeed: 'OK',
+        occ: { diasUteis: 20, ferias: 6, heSem: 3, ptCheck: true, ptVal: 550 },
+        rec: { net: 2343.25, gross: 2687.26, meal: 146.44, mealDays: 14 },
+        alert: 'Existe também um 2.º recibo na CARAPAX (100 € base / 103,82 € líq., 0 € SR).' },
+      { id: 'micaelcosta', company: 'WEKNOW', name: 'Micael Costa', type: 'VL', vb: 2030, vl: 2500, heSem: 18, heSab: 20, pm: 0, pt: 535, statusSeed: 'OK',
+        occ: { diasUteis: 20, ferias: 6, heSem: 1, heSab: 12, sabSR: 0, ptCheck: true, ptVal: 535 },
+        rec: { net: 3230.36, gross: 3909.28, meal: 146.44, mealDays: 14 },
+        alert: 'Sábado em casa sem acréscimo SR. Cartão SR (14 un.) e líquido conferem.' },
+      { id: 'francisco', company: 'WEKNOW', name: 'Francisco', type: 'VB', vb: 1120, vl: null, heSem: 12, heSab: 15, pm: 33, pt: 475, statusSeed: 'OK',
+        occ: { diasUteis: 20, ferias: 5, heSem: 13, heSab: 5, sabSR: 1, ptCheck: true, ptVal: 475 },
+        rec: { net: 1304.35, gross: 2180.09, meal: 167.36, mealDays: 16 },
+        alert: 'Abonos e cartão SR (16 un.) conferem.' },
+      { id: 'gabriela', company: 'WEKNOW', name: 'Gabriela', type: 'VB', vb: 1070, vl: null, heSem: 12, heSab: 14, pm: 0, pt: 350, statusSeed: 'OK',
+        occ: { diasUteis: 20, ferias: 6, heSem: 1, ptCheck: true, ptVal: 350 },
+        rec: { net: 1126.43, gross: 1756.74, meal: 146.44, mealDays: 14 },
+        alert: 'Abonos e cartão SR (14 un.) conferem.' },
+      { id: 'alexandretome_weknow', company: 'WEKNOW', name: 'Alexandre Vaz Tomé (Gerência)', type: 'HORARIO', vb: 2246, vl: null, heSem: 0, heSab: 0, pm: 0, pt: 0, statusSeed: 'WARN',
+        occ: { diasUteis: 20, workHours: 0, hourlyRate: 9.36, manualMealDays: 0, manualTotal: 1399.04 },
+        rec: { net: 1399.04, gross: 2620.26, meal: 0, mealDays: 0 },
+        alert: 'Gerência Weknow: confirmar valor a pagar nos últimos 12 recibos de 2026.' },
+      { id: 'helena_weknow', company: 'WEKNOW', name: 'Helena Quinta das Canas', type: 'VB', vb: 0, vl: null, heSem: 0, heSab: 0, pm: 0, pt: 0, statusSeed: 'WARN',
+        occ: { diasUteis: 20, ptCheck: false, ptVal: 0 }, rec: { net: 0, gross: 0, meal: 0, mealDays: 0 },
+        alert: 'Falta informação no e-mail e sem recibo no PDF.' },
+      { id: 'florbela_weknow', company: 'WEKNOW', name: 'Florbela Moreira', type: 'VB', vb: 435, vl: null, heSem: 0, heSab: 0, pm: 0, pt: 0, statusSeed: 'WARN',
+        occ: { diasUteis: 20, ptCheck: false, ptVal: 0 }, rec: { net: 0, gross: 0, meal: 0, mealDays: 0 },
+        alert: 'Falta informação no e-mail e sem recibo no PDF.' },
+      { id: 'yuri', company: 'CARAPAX', name: 'Yuriy Zaterka', type: 'VB', vb: 1200, vl: null, heSem: 12, heSab: 15, pm: 0, pt: 645, statusSeed: 'WARN',
+        occ: { diasUteis: 20, ferias: 6, faltasHoras: 1.5, ptCheck: true, ptVal: 643.05 },
+        rec: { net: 1863.49, gross: 2189.49, meal: 146.44, mealDays: 14 },
+        alert: 'Confirmar se a falta de 1,5h do dia 15/12 devia ser descontada.' },
+      { id: 'andrey', company: 'CARAPAX', name: 'Andrey Shulzhenko', type: 'VB', vb: 1020, vl: null, heSem: 12, heSab: 14, pm: 0, pt: 510, statusSeed: 'OK',
+        occ: { diasUteis: 20, ferias: 6, ptCheck: true, ptVal: 510 },
+        rec: { net: 1678.54, gross: 1846.44, meal: 146.44, mealDays: 14 },
+        alert: 'Abonos e cartão SR (14 un.) conferem.' },
+      { id: 'vadim', company: 'CARAPAX', name: 'Vadim Sahaidak', type: 'VB', vb: 1090, vl: null, heSem: 12, heSab: 14, pm: 33, pt: 480, statusSeed: 'OK',
+        occ: { diasUteis: 20, ferias: 4, heSem: 17, heSab: 12, sabSR: 2, acDays: 1, acVal: 35, advVal: 35, ptCheck: true, ptVal: 464.51 },
+        rec: { net: 2054.17, gross: 2321.07, meal: 177.82, mealDays: 17 },
+        alert: 'Cartão SR (17 un.), entrada/saída AC (35 €) e abonos conferem.' },
+      { id: 'luiscarlos', company: 'CARAPAX', name: 'Luíz Carlos', type: 'VL', vb: 1100, vl: 1640, heSem: 12, heSab: 14, pm: 33, pt: 455, statusSeed: 'OK',
+        occ: { diasUteis: 20, baixa: 31, fullLeave: true, ptCheck: false, ptVal: 0 },
+        rec: { net: 0, gross: 0, meal: 0, mealDays: 0 },
+        alert: 'Baixa médica todo o mês (0,00 €).' },
+      { id: 'denys', company: 'CARAPAX', name: 'Denys Skorokhod', type: 'VL', vb: 1200, vl: 1625, heSem: 12, heSab: 14, pm: 34, pt: 495, statusSeed: 'OK',
+        occ: { diasUteis: 20, ferias: 4, heSem: 10, heSab: 18, sabSR: 3, ptCheck: true, ptVal: 495 },
+        rec: { net: 2481.54, gross: 2806.54, meal: 198.74, mealDays: 19 },
+        alert: 'Líquido (2.481,54 €) e cartão SR (19 un.) conferem.' },
+      { id: 'ailtonsantos', company: 'CARAPAX', name: 'Ailton Santos', type: 'VB', vb: 1020, vl: null, heSem: 11, heSab: 13, pm: 0, pt: 400, statusSeed: 'OK',
+        occ: { diasUteis: 20, ferias: 7, ptCheck: true, ptVal: 400 },
+        rec: { net: 1547.08, gross: 1725.98, meal: 135.98, mealDays: 13 },
+        alert: '7 dias de férias descontados no SR (13 un.).' },
+      { id: 'serhiy', company: 'CARAPAX', name: 'Serhiy Vasylyuk', type: 'VL', vb: 1110, vl: 1450, heSem: 11, heSab: 13, pm: 35, pt: 300, statusSeed: 'ERR',
+        occ: { diasUteis: 20, ferias: 6, heSem: 11, heSab: 9, heDom: 6, sabSR: 2, pmDias: 5, acDays: 8, acVal: 280, advVal: 280, ptCheck: true, ptVal: 300, ajuste: 100 },
+        rec: { net: 2315.39, gross: 2820.10, meal: 156.90, mealDays: 15 },
+        alert: 'RETIFICAR: Cartão SR com 15 un. (esperado 8 un.) e validar +100 € VL.' },
+      { id: 'pedroaraujo', company: 'CARAPAX', name: 'Pedro Araújo', type: 'VL', vb: 1300, vl: 1500, heSem: 11, heSab: 14, pm: 30, pt: 300, statusSeed: 'OK',
+        occ: { diasUteis: 20, ferias: 6, faltasHoras: 1, acDays: 1, acVal: 16, advVal: 16, ptCheck: true, ptVal: 299.40 },
+        rec: { net: 1719.98, gross: 2038.22, meal: 135.98, mealDays: 13 },
+        alert: 'Cartão SR (13 un.), AC (16 € entrada/saída) e líquido conferem.' },
+      { id: 'renilton', company: 'CARAPAX', name: 'Renilton Duarte', type: 'VL', vb: 1120, vl: 1300, heSem: 11, heSab: 13, pm: 0, pt: 0, statusSeed: 'WARN',
+        occ: { diasUteis: 20, ferias: 6, ptCheck: false, ptVal: 0 },
+        rec: { net: 1237.20, gross: 1473.94, meal: 146.44, mealDays: 14 },
+        alert: 'Prémio Trimestral em falta (???? no e-mail).' },
+      { id: 'joaocarlos', company: 'CARAPAX', name: 'João Carlos Oliveira', type: 'HORARIO', vb: 1000, vl: null, heSem: 10.5, heSab: 12, pm: 25, pt: 500, statusSeed: 'ERR',
+        occ: { diasUteis: 20, ferias: 6, workHours: 112.5, hourlyRate: 11.50, manualMealDays: 10, manualTotal: 1296.75 },
+        rec: { net: 1293.80, gross: 1643.14, meal: 146.44, mealDays: 14 },
+        alert: 'RETIFICAR SR: e-mail pedia 10 un. e 1.296,75 €; recibo tem 14 un. e 1.293,80 €.' },
+      { id: 'luciano', company: 'CARAPAX', name: 'Luciano Lima', type: 'VL', vb: 1300, vl: 1500, heSem: 12, heSab: 14, pm: 0, pt: 400, statusSeed: 'OK',
+        occ: { diasUteis: 20, ferias: 6, faltasHoras: 8, ptCheck: false, ptVal: 0 },
+        rec: { net: 1387.21, gross: 1779.28, meal: 135.98, mealDays: 13 },
+        alert: 'Falta 8h e cartão SR (13 un.) conferem.' },
+      { id: 'dudicvlad', company: 'CARAPAX', name: 'Dudyk Vladyslav', type: 'VB', vb: 920, vl: null, heSem: 9, heSab: 11, pm: 0, pt: 0, statusSeed: 'OK',
+        occ: { diasUteis: 20, ferias: 6, ptCheck: false, ptVal: 0 },
+        rec: { net: 1020.72, gross: 1219.78, meal: 146.44, mealDays: 14 },
+        alert: 'Abonos e cartão SR (14 un.) conferem.' },
+      { id: 'miguelcastro', company: 'CARAPAX', name: 'Miguel Castro', type: 'VB', vb: 1400, vl: null, heSem: 11, heSab: 13, pm: 0, pt: 0, statusSeed: 'OK',
+        occ: { diasUteis: 20, ferias: 6, ptCheck: false, ptVal: 0 },
+        rec: { net: 1418.11, gross: 1779.77, meal: 146.44, mealDays: 14 },
+        alert: 'Abonos e cartão SR (14 un.) conferem.' },
+      { id: 'anamagalhaes', company: 'CARAPAX', name: 'Ana Paula Magalhães', type: 'VB', vb: 1155, vl: null, heSem: 12, heSab: 14, pm: 0, pt: 480, statusSeed: 'OK',
+        occ: { diasUteis: 20, ferias: 6, heSem: 1, ptCheck: true, ptVal: 480 },
+        rec: { net: 1272.71, gross: 1985.94, meal: 146.44, mealDays: 14 },
+        alert: 'Abonos e cartão SR (14 un.) conferem.' },
+      { id: 'joaquimbarbosa', company: 'CARAPAX', name: 'Joaquim Barbosa', type: 'VL', vb: 1400, vl: 2000, heSem: 13, heSab: 16, pm: 0, pt: 545, statusSeed: 'OK',
+        occ: { diasUteis: 20, ferias: 6, faltasHoras: 19.5, ptCheck: true, ptVal: 490.06 },
+        rec: { net: 2264.94, gross: 2639.10, meal: 115.06, mealDays: 11 },
+        alert: 'Líquido (2.264,94 €) e cartão SR (11 un.) conferem.' },
+      { id: 'flavio', company: 'EUGREB', name: 'Flávio Rodrigues', type: 'VL', vb: 1250, vl: 1680, heSem: 12, heSab: 15, pm: 43, pt: 630, statusSeed: 'ERR',
+        occ: { diasUteis: 20, ferias: 6, faltasHoras: 3, acDays: 1, acVal: 16, advVal: 16, ptCheck: true, ptVal: 626.81 },
+        rec: { net: 2212.63, gross: 2562.04, meal: 125.52, mealDays: 12 },
+        alert: 'RETIFICAR: E-mail indica 3h de falta, recibo descontou 3,5h e líquido ficou abaixo.' },
+      { id: 'claudiomaia', company: 'EUGREB', name: 'Cláudio Maia', type: 'VL', vb: 1200, vl: 1820, heSem: 12, heSab: 15, pm: 43, pt: 815, statusSeed: 'WARN',
+        occ: { diasUteis: 20, ptCheck: false, ptVal: 815 }, rec: { net: 0, gross: 0, meal: 0, mealDays: 0 },
+        alert: 'Referência Eugreb sem recibo carregado.' },
+      { id: 'petro', company: 'EUGREB', name: 'Petro', type: 'VB', vb: 1260, vl: null, heSem: 12, heSab: 15, pm: 40, pt: 520, statusSeed: 'WARN',
+        occ: { diasUteis: 20, ptCheck: false, ptVal: 520 }, rec: { net: 0, gross: 0, meal: 0, mealDays: 0 },
+        alert: 'Referência Eugreb sem recibo carregado.' }
+    ];
+
+    let currentEmployee = null;
+    let activeCompany = 'TODAS';
+    let activeStatus = 'TODOS';
+    let lastBreakdownLines = [];
+    let lastTotal = 0;
+    let lastValidation = { totalDiff: null, srDaysExpected: 0, srDaysRec: 0, srValExpected: 0, srValRec: 0, totalStatus: '—', srStatus: '—' };
+
+    const round2 = (x) => Math.round((Number(x) + Number.EPSILON) * 100) / 100;
+    const fmtEUR = (x) => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' }).format(Number(x) || 0);
+    const numVal = (id) => { const v = parseFloat(document.getElementById(id)?.value); return Number.isFinite(v) ? v : 0; };
+
+    function storageGet(k) {
+      try { const v = window.localStorage.getItem(k); if (v !== null) return v; } catch (e) {}
+      return MEMORY_FALLBACK.has(k) ? MEMORY_FALLBACK.get(k) : null;
+    }
+    function storageSet(k, v) {
+      MEMORY_FALLBACK.set(k, v);
+      try { window.localStorage.setItem(k, v); } catch (e) {}
+    }
+    function storageRemove(k) {
+      MEMORY_FALLBACK.delete(k);
+      try { window.localStorage.removeItem(k); } catch (e) {}
+    }
+    function getBaseUrl() {
+      try {
+        const loc = window.location;
+        if (loc && (loc.protocol === 'https:' || loc.protocol === 'http:') && loc.pathname) {
+          return `${loc.origin}${loc.pathname}`;
+        }
+      } catch (e) {}
+      return 'simulador_vencimentos.html';
+    }
+    function buildColabHref(id) { return `#colab=${encodeURIComponent(id)}`; }
+    function getShareLink(id) {
+      try {
+        const loc = window.location;
+        if (loc && (loc.protocol === 'https:' || loc.protocol === 'http:') && loc.pathname) {
+          return `${loc.origin}${loc.pathname}?colab=${encodeURIComponent(id)}#colab=${encodeURIComponent(id)}`;
+        }
+      } catch (e) {}
+      return `simulador_vencimentos.html?colab=${encodeURIComponent(id)}`;
+    }
+    function getCompanyColor(c) {
+      if (c === 'WEKNOW') return 'bg-emerald-100 text-emerald-900';
+      if (c === 'EUGREB') return 'bg-amber-100 text-amber-950';
+      return 'bg-rose-100 text-rose-900';
+    }
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.add('hidden'), 2400);
+    }
+    function copyText(text, msg) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (e) {}
+      showToast(msg);
+    }
+
+    function getEmployeeState(emp) {
+      const o = emp.occ || {}, r = emp.rec || {};
+      const defaults = {
+        diasUteis: o.diasUteis ?? 20, ferias: o.ferias ?? 0, baixa: o.baixa ?? 0,
+        faltasDias: o.faltasDias ?? 0, faltasHoras: o.faltasHoras ?? 0, fullLeave: !!o.fullLeave,
+        heSem: o.heSem ?? 0, heSab: o.heSab ?? 0, sabSR: o.sabSR ?? 0, heDom: o.heDom ?? 0,
+        domPremio: o.domPremio ?? 0, pmDias: o.pmDias ?? 0, acDays: o.acDays ?? 0,
+        acVal: o.acVal ?? 0, advVal: o.advVal ?? 0, ptCheck: !!o.ptCheck, ptVal: o.ptVal ?? emp.pt ?? 0,
+        ajuste: o.ajuste ?? 0, workHours: o.workHours ?? 0, hourlyRate: o.hourlyRate ?? 11.5,
+        manualMealDays: o.manualMealDays ?? 0, manualTotal: o.manualTotal ?? 0,
+        rNet: r.net ?? 0, rGross: r.gross ?? 0, rMeal: r.meal ?? 0, rMealDays: r.mealDays ?? 0,
+        remarks: '', valid: false
+      };
+      try { return { ...defaults, ...JSON.parse(storageGet(STORAGE_PREFIX + emp.id) || '{}') }; }
+      catch (e) { return defaults; }
+    }
+
+    function evaluateEmployeeStatus(emp, st) {
+      if (st.valid) return { code: 'OK', label: 'OK / Certo', cardClass: 'bg-emerald-50 border-2 border-emerald-500', badgeClass: 'bg-emerald-600 text-white' };
+      const isVL = emp.type === 'VL', isHor = emp.type === 'HORARIO';
+      const hasRec = (isVL || isHor ? st.rNet : st.rGross) > 0 || st.rMeal > 0 || emp.id === 'luiscarlos';
+      if (emp.id === 'serhiy' || emp.id === 'flavio' || emp.id === 'joaocarlos') {
+        return { code: 'ERR', label: 'Retificar', cardClass: 'bg-rose-50 border-2 border-rose-500', badgeClass: 'bg-rose-600 text-white' };
+      }
+      if (emp.statusSeed === 'OK' && hasRec) {
+        return { code: 'OK', label: 'OK / Certo', cardClass: 'bg-emerald-50 border-2 border-emerald-500', badgeClass: 'bg-emerald-600 text-white' };
+      }
+      return { code: 'WARN', label: 'Atenção', cardClass: 'bg-amber-50 border-2 border-amber-500', badgeClass: 'bg-amber-600 text-white' };
+    }
+
+    function navigateToColab(id) {
+      try {
+        const url = new URL(window.location.href);
+        if (url.protocol === 'http:' || url.protocol === 'https:') {
+          url.searchParams.set('colab', id);
+        }
+        url.hash = `colab=${encodeURIComponent(id)}`;
+        window.history.replaceState({}, '', url.toString());
+      } catch (e) {
+        try { window.location.hash = `colab=${encodeURIComponent(id)}`; } catch (err) {}
+      }
+      const emp = EMPLOYEES.find(e => e.id === id) || EMPLOYEES[0];
+      initSimulator(emp);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function bindColabLinks() {
+      document.querySelectorAll('.colab-nav-link').forEach(a => {
+        a.onclick = (e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+          e.preventDefault();
+          navigateToColab(a.dataset.colab);
+        };
+      });
+    }
+
+    function initAdmin() {
+      document.getElementById('simulator-view').classList.add('hidden');
+      document.getElementById('admin-view').classList.remove('hidden');
+      document.getElementById('admin-total-count').textContent = EMPLOYEES.length;
+
+      let ok = 0, err = 0, warn = 0;
+      EMPLOYEES.forEach(emp => {
+        const c = evaluateEmployeeStatus(emp, getEmployeeState(emp)).code;
+        if (c === 'OK') ok++; else if (c === 'ERR') err++; else warn++;
+      });
+      document.getElementById('count-ok').textContent = ok;
+      document.getElementById('count-err').textContent = err;
+      document.getElementById('count-warn').textContent = warn;
+
+      document.getElementById('search-input').oninput = renderEmployeeGrid;
+      document.querySelectorAll('.filter-btn').forEach(b => b.onclick = () => {
+        activeCompany = b.dataset.company;
+        document.querySelectorAll('.filter-btn').forEach(x => x.className = 'filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700');
+        b.className = 'filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white';
+        renderEmployeeGrid();
+      });
+      document.querySelectorAll('.status-filter-btn').forEach(b => b.onclick = () => {
+        activeStatus = b.dataset.status;
+        renderEmployeeGrid();
+      });
+
+      document.getElementById('btn-export-json').onclick = () => {
+        const dump = {};
+        EMPLOYEES.forEach(e => dump[e.id] = getEmployeeState(e));
+        const blob = new Blob([JSON.stringify({ month: '2026-12', data: dump }, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = 'conferencia_2026_12.json'; a.click();
+        URL.revokeObjectURL(url);
+        showToast('JSON exportado!');
+      };
+      document.getElementById('inp-import-json').onchange = (e) => {
+        const f = e.target.files?.[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          try {
+            const entries = JSON.parse(r.result).data || JSON.parse(r.result);
+            Object.keys(entries).forEach(id => { if (EMPLOYEES.some(e => e.id === id)) storageSet(STORAGE_PREFIX + id, JSON.stringify(entries[id])); });
+            renderEmployeeGrid();
+            showToast('JSON importado!');
+          } catch (err) { showToast('JSON inválido.'); }
+        };
+        r.readAsText(f);
+      };
+      document.getElementById('btn-reset-all').onclick = () => {
+        EMPLOYEES.forEach(e => storageRemove(STORAGE_PREFIX + e.id));
+        renderEmployeeGrid();
+        showToast('Dados repostos!');
+      };
+
+      renderEmployeeGrid();
+    }
+
+    function renderEmployeeGrid() {
+      const q = (document.getElementById('search-input').value || '').trim().toLowerCase();
+      const grid = document.getElementById('employee-grid');
+      grid.innerHTML = '';
+
+      const list = EMPLOYEES.filter(emp => {
+        const stInfo = evaluateEmployeeStatus(emp, getEmployeeState(emp));
+        return (activeCompany === 'TODAS' || emp.company === activeCompany) &&
+               (activeStatus === 'TODOS' || stInfo.code === activeStatus) &&
+               (!q || emp.name.toLowerCase().includes(q) || emp.company.toLowerCase().includes(q));
+      });
+
+      list.forEach(emp => {
+        const stInfo = evaluateEmployeeStatus(emp, getEmployeeState(emp));
+        const link = getShareLink(emp.id);
+        const regLabel = emp.type === 'VL' ? `VL ${fmtEUR(emp.vl)}` : emp.type === 'HORARIO' ? 'Horário' : `VB ${fmtEUR(emp.vb)}`;
+        const card = document.createElement('div');
+        card.className = `${stInfo.cardClass} rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-3`;
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${getCompanyColor(emp.company)}">${emp.company}</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase ${stInfo.badgeClass}">${stInfo.label}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-base font-bold text-slate-900">${emp.name}</h3>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-900 text-white">${regLabel}</span>
+            </div>
+            <p class="text-[11px] text-slate-700 mt-1.5">${emp.alert || ''}</p>
+          </div>
+          <div class="flex gap-2">
+            <a href="${buildColabHref(emp.id)}" data-colab="${emp.id}" class="colab-nav-link flex-1 text-center py-2 px-3 rounded-xl bg-slate-900 text-white text-xs font-bold">Abrir</a>
+            <button data-link="${link}" data-name="${emp.name}" class="copy-emp-btn py-2 px-3 rounded-xl bg-white text-slate-900 border text-xs font-bold">Copiar Link</button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+      bindColabLinks();
+      document.querySelectorAll('.copy-emp-btn').forEach(b => b.onclick = () => copyText(b.dataset.link, `Link de ${b.dataset.name} copiado!`));
+    }
+
+    function saveCurrentState() {
+      if (!currentEmployee) return;
+      const state = {
+        diasUteis: numVal('inp-dias-uteis'), ferias: numVal('inp-ferias'), baixa: numVal('inp-baixa'),
+        faltasDias: numVal('inp-faltas-dias'), faltasHoras: numVal('inp-faltas-horas'),
+        fullLeave: document.getElementById('inp-full-leave').checked,
+        heSem: numVal('inp-he-sem'), heSab: numVal('inp-he-sab'), sabSR: numVal('inp-sab-sr'),
+        heDom: numVal('inp-he-dom'), domPremio: numVal('inp-dom-premio'), pmDias: numVal('inp-pm-dias'),
+        acDays: numVal('inp-ac-days'), acVal: numVal('inp-ac-val'), advVal: numVal('inp-adv-val'),
+        ptCheck: document.getElementById('inp-pt-check').checked, ptVal: numVal('inp-pt-val'),
+        ajuste: numVal('inp-ajuste'), workHours: numVal('inp-work-hours'),
+        hourlyRate: numVal('inp-hourly-rate'), manualMealDays: numVal('inp-manual-meal-days'),
+        manualTotal: numVal('inp-manual-total'), rNet: numVal('inp-r-net'), rGross: numVal('inp-r-gross'),
+        rMeal: numVal('inp-r-meal'), rMealDays: numVal('inp-r-meal-days'),
+        remarks: document.getElementById('inp-remarks').value, valid: document.getElementById('inp-valid').checked
+      };
+      storageSet(STORAGE_PREFIX + currentEmployee.id, JSON.stringify(state));
+    }
+
+    function initSimulator(emp) {
+      currentEmployee = emp;
+      const st = getEmployeeState(emp);
+      const isVL = emp.type === 'VL', isHor = emp.type === 'HORARIO';
+
+      document.getElementById('admin-view').classList.add('hidden');
+      document.getElementById('simulator-view').classList.remove('hidden');
+
+      document.getElementById('back-to-admin').onclick = (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        try {
+          const u = new URL(window.location.href);
+          u.searchParams.delete('colab');
+          u.hash = '';
+          window.history.replaceState({}, '', u.toString());
+        } catch (err) {}
+        initAdmin();
+      };
+
+      const sel = document.getElementById('quick-colab-select');
+      sel.innerHTML = EMPLOYEES.map(e => `<option value="${e.id}" ${e.id === emp.id ? 'selected' : ''}>${e.company} — ${e.name}</option>`).join('');
+      sel.onchange = () => navigateToColab(sel.value);
+
+      const cb = document.getElementById('sim-company-badge');
+      cb.textContent = emp.company; cb.className = `px-2.5 py-0.5 rounded-full text-xs font-bold uppercase ${getCompanyColor(emp.company)}`;
+      const tb = document.getElementById('sim-type-badge');
+      tb.textContent = isVL ? 'VL' : isHor ? 'Horário' : 'VB';
+      tb.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-white/15 text-white';
+
+      document.getElementById('sim-name').textContent = emp.name;
+      document.getElementById('sim-source').textContent = `Dezembro 2026 (${emp.company})`;
+      document.getElementById('sim-base-label').textContent = isVL ? 'VL Arredondado' : 'Vencimento Base';
+      document.getElementById('sim-base-value').textContent = fmtEUR(isVL ? emp.vl : emp.vb);
+
+      document.getElementById('rate-he-sem').textContent = fmtEUR(emp.heSem) + '/h';
+      document.getElementById('rate-he-sab').textContent = fmtEUR(emp.heSab) + '/h';
+      const alertBox = document.getElementById('audit-alert-box');
+      if (emp.alert) {
+        alertBox.classList.remove('hidden');
+        document.getElementById('audit-alert-text').textContent = emp.alert;
+      } else {
+        alertBox.classList.add('hidden');
+        document.getElementById('audit-alert-text').textContent = '';
+      }
+
+      document.getElementById('hourly-card').classList.toggle('hidden', !isHor);
+      document.getElementById('vb-month-card').classList.toggle('hidden', isVL || isHor);
+      document.getElementById('summary-title').textContent = isVL ? 'Total Líquido Estimado' : isHor ? 'Total Esperado' : 'Total Abonos (Antes Desc.)';
+      document.getElementById('mobile-bar-label').textContent = isVL ? 'Total Líquido' : 'Total Estimado';
+
+      const setVal = (id, v) => document.getElementById(id).value = v;
+      setVal('inp-dias-uteis', st.diasUteis); setVal('inp-ferias', st.ferias); setVal('inp-baixa', st.baixa);
+      setVal('inp-faltas-dias', st.faltasDias); setVal('inp-faltas-horas', st.faltasHoras);
+      document.getElementById('inp-full-leave').checked = !!st.fullLeave;
+      setVal('inp-he-sem', st.heSem); setVal('inp-he-sab', st.heSab); setVal('inp-sab-sr', st.sabSR);
+      setVal('inp-he-dom', st.heDom); setVal('inp-dom-premio', st.domPremio); setVal('inp-pm-dias', st.pmDias);
+      setVal('inp-ac-days', st.acDays); setVal('inp-ac-val', st.acVal); setVal('inp-adv-val', st.advVal);
+      document.getElementById('inp-pt-check').checked = !!st.ptCheck;
+      document.getElementById('pt-badge-val').textContent = fmtEUR(emp.pt);
+      setVal('inp-pt-val', st.ptVal);
+      document.getElementById('pt-amount-wrap').classList.toggle('hidden', !st.ptCheck);
+      setVal('inp-ajuste', st.ajuste);
+      setVal('inp-work-hours', st.workHours); setVal('inp-hourly-rate', st.hourlyRate);
+      setVal('inp-manual-meal-days', st.manualMealDays); setVal('inp-manual-total', st.manualTotal);
+      setVal('inp-r-net', st.rNet); setVal('inp-r-gross', st.rGross); setVal('inp-r-meal', st.rMeal); setVal('inp-r-meal-days', st.rMealDays);
+      setVal('inp-remarks', st.remarks || '');
+      document.getElementById('inp-valid').checked = !!st.valid;
+
+      document.querySelectorAll('.sim-input').forEach(i => i.oninput = () => { saveCurrentState(); calculate(); });
+      ['inp-full-leave', 'inp-pt-check', 'inp-valid'].forEach(id => {
+        document.getElementById(id).onchange = () => {
+          if (id === 'inp-pt-check') document.getElementById('pt-amount-wrap').classList.toggle('hidden', !document.getElementById(id).checked);
+          saveCurrentState(); calculate();
+        };
+      });
+      document.getElementById('inp-remarks').oninput = saveCurrentState;
+
+      document.getElementById('btn-copy-link').onclick = () => copyText(getShareLink(emp.id), `Link de ${emp.name} copiado!`);
+      document.getElementById('btn-print').onclick = () => window.print();
+      document.getElementById('btn-reset').onclick = () => { storageRemove(STORAGE_PREFIX + emp.id); initSimulator(emp); showToast('Reposto!'); };
+      document.getElementById('btn-copy-wa').onclick = copyWhatsAppSummary;
+      document.getElementById('btn-copy-wa-mobile').onclick = copyWhatsAppSummary;
+
+      calculate();
+    }
+
+    function calculate() {
+      const emp = currentEmployee; if (!emp) return;
+      const isVL = emp.type === 'VL', isHor = emp.type === 'HORARIO';
+      const diasUteis = numVal('inp-dias-uteis'), ferias = numVal('inp-ferias'), baixa = numVal('inp-baixa');
+      const faltasDias = numVal('inp-faltas-dias'), faltasHoras = numVal('inp-faltas-horas');
+      const fullLeave = document.getElementById('inp-full-leave').checked;
+      const heSem = numVal('inp-he-sem'), heSab = numVal('inp-he-sab'), sabSR = numVal('inp-sab-sr');
+      const heDom = numVal('inp-he-dom'), domPremio = numVal('inp-dom-premio'), pmDias = numVal('inp-pm-dias');
+      const acDays = numVal('inp-ac-days'), acVal = numVal('inp-ac-val'), advVal = numVal('inp-adv-val');
+      const ptCheck = document.getElementById('inp-pt-check').checked;
+      const ptVal = ptCheck ? numVal('inp-pt-val') : 0;
+      const ajuste = numVal('inp-ajuste');
+      const rNet = numVal('inp-r-net'), rGross = numVal('inp-r-gross'), rMeal = numVal('inp-r-meal'), rMealDays = numVal('inp-r-meal-days');
+
+      const lines = []; let total = 0, srDaysExpected = 0;
+      const add = (label, formula, amount) => { lines.push({ label, formula, amount }); total += amount; };
+
+      if (isHor) {
+        const hours = numVal('inp-work-hours'), rate = numVal('inp-hourly-rate');
+        const mDays = numVal('inp-manual-meal-days'), mTotal = numVal('inp-manual-total');
+        srDaysExpected = mDays;
+        add('Horas trabalhadas', `${hours} h × ${fmtEUR(rate)}`, hours * rate);
+        if (mDays > 0) add('SR Cartão', `${mDays} d × 10,46 €`, mDays * SR_DIA);
+        if (ajuste !== 0) add('Ajustes', 'Manual', ajuste);
+        total = mTotal > 0 ? mTotal : total;
+      } else if (isVL) {
+        if (fullLeave) add('Baixa médica total', 'Sem base', 0);
+        else {
+          add('Vencimento Líquido (VL)', 'Arredondado 2026', emp.vl);
+          if (baixa > 0) add('Baixa médica', `${emp.vl} ÷ 30 × ${baixa}`, -(emp.vl / 30) * baixa);
+          if (faltasDias > 0) add('Faltas dias', `${emp.vl} ÷ 30 × ${faltasDias}`, -(emp.vl / 30) * faltasDias);
+          if (faltasHoras > 0) add('Faltas horas', `${emp.vl} ÷ 240 × ${faltasHoras}`, -(emp.vl / 240) * faltasHoras);
+          if (ferias > 0) add('Férias — retirar SR', `${ferias} d × 10,46 €`, -(ferias * SR_DIA));
+          if (acDays > 0) add('Ajudas custo — substituir SR', `${acDays} d × 10,46 €`, -(acDays * SR_DIA));
+        }
+        if (heSem > 0) add('HE Semana', `${heSem} h × ${fmtEUR(emp.heSem)}`, heSem * emp.heSem);
+        if (heSab > 0) add('HE Sábado', `${heSab} h × ${fmtEUR(emp.heSab)}`, heSab * emp.heSab);
+        if (sabSR > 0) add('SR Extra', `${sabSR} d × 10,46 €`, sabSR * SR_DIA);
+        if (heDom > 0) add('HE Dom/Fer (+25%)', `${heDom} h × ${fmtEUR(emp.heSab * 1.25)}`, heDom * emp.heSab * 1.25);
+        if (domPremio > 0) add('Prémio Domingo', `${domPremio} d × 40 €`, domPremio * 40);
+        if (pmDias > 0) add('Prémio Montagem', `${pmDias} d × ${fmtEUR(emp.pm)}`, pmDias * emp.pm);
+        if (acVal > 0) add('Ajudas Custo (Entrada)', 'Apuradas', acVal);
+        if (advVal > 0) add('Adiantamento AC (Saída)', 'Anulação', -advVal);
+        if (ptCheck && ptVal > 0) add('Prémio Trimestral', 'Incluído', ptVal);
+        if (ajuste !== 0) add('Ajustes / +VL', 'Manual', ajuste);
+        const faltasSR = faltasDias + (faltasHoras >= 4 ? 1 : 0);
+        srDaysExpected = fullLeave ? 0 : Math.max(0, diasUteis - ferias - acDays - faltasSR + sabSR);
+      } else {
+        add('Vencimento Base', 'Tabela', emp.vb);
+        add('Duodécimo Férias (1/12)', `${emp.vb} ÷ 12`, emp.vb / 12);
+        add('Duodécimo Natal (1/12)', `${emp.vb} ÷ 12`, emp.vb / 12);
+        if (faltasHoras > 0) add('Faltas horas', `${emp.vb} ÷ 240 × ${faltasHoras}`, -(emp.vb / 240) * faltasHoras);
+        const faltasSR = faltasDias + (faltasHoras >= 4 ? 1 : 0);
+        srDaysExpected = fullLeave ? 0 : Math.max(0, diasUteis - ferias - acDays - faltasSR + sabSR);
+        add('Subsídio Alimentação', `${srDaysExpected} d × 10,46 €`, srDaysExpected * SR_DIA);
+        if (heSem > 0) add('HE Semana', `${heSem} h × ${fmtEUR(emp.heSem)}`, heSem * emp.heSem);
+        if (heSab > 0) add('HE Sábado', `${heSab} h × ${fmtEUR(emp.heSab)}`, heSab * emp.heSab);
+        if (heDom > 0) add('HE Dom/Fer (+25%)', `${heDom} h × ${fmtEUR(emp.heSab * 1.25)}`, heDom * emp.heSab * 1.25);
+        if (domPremio > 0) add('Prémio Domingo', `${domPremio} d × 40 €`, domPremio * 40);
+        if (pmDias > 0) add('Prémio Montagem', `${pmDias} d × ${fmtEUR(emp.pm)}`, pmDias * emp.pm);
+        if (acVal > 0) add('Ajudas Custo', 'Apuradas', acVal);
+        if (ptCheck && ptVal > 0) add('Prémio Trimestral', 'Incluído', ptVal);
+        if (ajuste !== 0) add('Ajustes', 'Manual', ajuste);
+      }
+
+      total = round2(total);
+      const srValExpected = round2(srDaysExpected * SR_DIA);
+      const compTotal = isVL || isHor ? rNet : rGross;
+      const totalDiff = compTotal > 0 || total === 0 ? round2(compTotal - total) : null;
+      const srDayDiff = rMealDays - srDaysExpected;
+      const srValDiff = round2(rMeal - srValExpected);
+
+      const tb = document.getElementById('val-total-box');
+      if (compTotal === 0 && total > 0) {
+        tb.className = 'rounded-xl p-3 border bg-slate-50';
+        document.getElementById('val-total-status').textContent = 'Sem recibo';
+        document.getElementById('val-total-diff').textContent = 'Preencha o recibo';
+      } else if (Math.abs(totalDiff) <= 0.20) {
+        tb.className = 'rounded-xl p-3 border bg-emerald-50 border-emerald-200';
+        document.getElementById('val-total-status').textContent = 'OK';
+        document.getElementById('val-total-diff').textContent = `Dif: ${totalDiff >= 0 ? '+' : ''}${fmtEUR(totalDiff)}`;
+      } else {
+        tb.className = 'rounded-xl p-3 border bg-rose-50 border-rose-200';
+        document.getElementById('val-total-status').textContent = 'Divergência';
+        document.getElementById('val-total-diff').textContent = `Dif: ${totalDiff >= 0 ? '+' : ''}${fmtEUR(totalDiff)}`;
+      }
+
+      const sb = document.getElementById('val-sr-box');
+      if (rMeal === 0 && srValExpected > 0) {
+        sb.className = 'rounded-xl p-3 border bg-slate-50';
+        document.getElementById('val-sr-status').textContent = 'Sem recibo';
+        document.getElementById('val-sr-diff').textContent = `Esp: ${srDaysExpected} un.`;
+      } else if (srDayDiff === 0 && Math.abs(srValDiff) <= 0.05) {
+        sb.className = 'rounded-xl p-3 border bg-emerald-50 border-emerald-200';
+        document.getElementById('val-sr-status').textContent = `OK (${srDaysExpected} un.)`;
+        document.getElementById('val-sr-diff').textContent = `Rec: ${rMealDays} un.`;
+      } else {
+        sb.className = 'rounded-xl p-3 border bg-amber-50 border-amber-300';
+        document.getElementById('val-sr-status').textContent = `Dif (${srDayDiff >= 0 ? '+' : ''}${srDayDiff} un.)`;
+        document.getElementById('val-sr-diff').textContent = `Esp: ${srDaysExpected} | Rec: ${rMealDays}`;
+      }
+
+      lastBreakdownLines = lines; lastTotal = total;
+      lastValidation = {
+        totalDiff, srDaysExpected, srDaysRec: rMealDays, srValExpected, srValRec: rMeal,
+        totalStatus: document.getElementById('val-total-status').textContent,
+        srStatus: document.getElementById('val-sr-status').textContent
+      };
+
+      document.getElementById('breakdown-list').innerHTML = lines.map(item => `
+        <div class="flex items-start justify-between gap-2 py-1.5 border-b border-slate-100 last:border-b-0">
+          <div><div class="font-semibold text-slate-800">${item.label}</div><div class="text-[11px] text-slate-400">${item.formula}</div></div>
+          <div class="font-bold whitespace-nowrap ${item.amount < 0 ? 'text-rose-600' : 'text-emerald-700'}">${item.amount >= 0 ? '+' : ''}${fmtEUR(item.amount)}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('summary-total').textContent = fmtEUR(total);
+      document.getElementById('mobile-bar-total').textContent = fmtEUR(total);
+    }
+
+    function copyWhatsAppSummary() {
+      const emp = currentEmployee; if (!emp) return;
+      const v = lastValidation;
+      let txt = `*Conferência Dezembro 2026 — ${emp.company}*\nColaborador: *${emp.name}* (${emp.type})\n`;
+      lastBreakdownLines.forEach(i => txt += `${i.label}: ${i.amount >= 0 ? '+' : ''}${fmtEUR(i.amount)}\n`);
+      txt += `*Total:* ${fmtEUR(lastTotal)} (${v.totalStatus})\n*Cartão SR:* ${v.srDaysExpected} un. (${fmtEUR(v.srValExpected)}) vs Recibo ${v.srDaysRec} un. — ${v.srStatus}`;
+      copyText(txt, 'Resumo WhatsApp copiado!');
+    }
+
+    (function bootstrap() {
+      let id = '';
+      try {
+        id = (new URLSearchParams(window.location.search).get('colab') || '').trim().toLowerCase();
+        if (!id && window.location.hash) {
+          const m = window.location.hash.match(/colab=([^&]+)/i);
+          if (m) id = decodeURIComponent(m[1]).trim().toLowerCase();
+        }
+      } catch (e) {}
+      const emp = EMPLOYEES.find(e => e.id === id);
+      if (emp) initSimulator(emp); else initAdmin();
+    })();
+  </script>
+</body>
+</html>
